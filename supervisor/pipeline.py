@@ -47,6 +47,7 @@ def load_clean():
     RT_MODE=rt_cv_perc uses the check that sees only the detected objects (D-3)."""
     lab = sorted(glob.glob(f"{ROOT}/results/p14b/q*/gtrs_scores_q*_parts/part_*.csv.gz"))
     if os.environ.get("RT_CHECK", "corrected") == "first": return load_scores(lab)
+    if os.environ.get("RT_MODE", "").startswith("rt_p_"): return load_scores(lab, sorted(glob.glob(f"{ROOT}/results/p44/q*/pert_q*_parts/part_*.csv.gz")), os.environ["RT_MODE"])      # check with wrong inputs (3.18)
     fix = sorted(glob.glob(f"{ROOT}/results/p26/fix/q*/rtfix_q*_parts/part_*.csv.gz")); need = set(sum(json.load(open(f"{ROOT}/results/p26/tl_tokens.json")).values(), []))
     have = set().union(*(set(pd.read_csv(f, usecols=["token"]).token) for f in fix)) if fix else set(); assert have == need, f"check without the traffic light rule is missing for {len(need - have)} scenes"
     return load_scores(lab, sorted(glob.glob(f"{ROOT}/results/p26/q*/rt_q*_parts/part_*.csv.gz")), os.environ.get("RT_MODE", "rt_cv"), fix)

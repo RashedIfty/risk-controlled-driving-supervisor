@@ -56,6 +56,44 @@ for p in P:
 table("check", "lcccccccccc", " & \\multicolumn{4}{c}{Run-time check only} & \\multicolumn{3}{c}{Highest score} & \\multicolumn{3}{c}{Fewest interventions} \\\\\n\\cmidrule(lr){2-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\nPlanning model & Acc. & Risk & Int. & Score & Risk & Int. & Score & Risk & Int. & Score \\\\", rows,
       "Comparison of the supervisor with the run-time check at $\\alpha=2\\,\\%$.", sep="3pt")
 
+# design effect of the selected rules and the stricter test (3.18)
+RV = {p: J(f"p3/review_{p}.json") for p in P}; rows = []
+for a in ("0.02", "0.03"):
+    if a == "0.03": rows.append("\\midrule")
+    rows.append(f"\\multicolumn{{8}}{{l}}{{$\\alpha={100*float(a):.0f}\\,\\%$}} \\\\")
+    for p in P:
+        g = lambda h, t="deff": RV[p][a][f"{t}|{h}|complete"]; rows.append(f"{N[p]} & {RV[p]['D_chosen'][1]:.2f} & " + " & ".join(f"{g(h)['D_rule_quartiles'][1]:.2f} ({g(h)['D_rule_quartiles'][2]:.2f}) & {pc(g(h)['viol'])} & {pc(g(h, 'deff_max')['viol'])}" for h in ("score", "min")) + " \\\\")
+table("strict", "lccccccc", " & $D$ of the & \\multicolumn{3}{c}{Highest score} & \\multicolumn{3}{c}{Fewest interventions} \\\\\n\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\nPlanning model & chosen plans & $D$ of the rule & Main & Stricter & $D$ of the rule & Main & Stricter \\\\", rows,
+      "Design effects and violation frequency with the main test and the stricter test.", sep="3pt")
+
+# collisions and departures separately, and separate bounds (3.18)
+TY = {p: J(f"p3/types_{p}.json") for p in P}; rows = []
+for n, l in (("collision", "At-fault collision"), ("departure", "Departure from the drivable area")):
+    if rows: rows.append("\\midrule")
+    rows.append(f"\\multicolumn{{7}}{{l}}{{{l}}} \\\\")
+    for p in P: rows.append(f"{N[p]} & " + " & ".join(pc(TY[p]["by_type"][k][n], 2) for k in ("none", "check", "0.02|score", "0.02|min", "0.03|score", "0.03|min")) + " \\\\")
+table("types", "lcccccc", " & No & Check & \\multicolumn{2}{c}{Supervisor, $\\alpha=2\\,\\%$} & \\multicolumn{2}{c}{Supervisor, $\\alpha=3\\,\\%$} \\\\\n\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}\nPlanning model & supervisor & only & Highest score & Fewest int. & Highest score & Fewest int. \\\\", rows,
+      "Rate of executed plans with a collision and with a departure from the drivable area.", sep="3pt")
+rows = []
+for q in ("0.02|0.01", "0.015|0.005"):
+    a, b = q.split("|")
+    if rows: rows.append("\\midrule")
+    rows.append(f"\\multicolumn{{9}}{{l}}{{At most {100*float(a):g}\\,\\% collisions and {100*float(b):g}\\,\\% departures}} \\\\")
+    for p in P:
+        z = TY[p]["joint"][q]; rows.append(f"{N[p]} & {pc(z['none']['viol_collision'])} & {pc(z['none']['viol_departure'])} & " + " & ".join(f"{pc(z[k]['accepted'])} & {pc(z[k]['viol_any'])} & {pc(z[k]['interv'])}" for k in ("check", "min")) + " \\\\")
+table("joint", "lcccccccc", " & \\multicolumn{2}{c}{Viol., no supervisor} & \\multicolumn{3}{c}{Check only} & \\multicolumn{3}{c}{Fewest interventions} \\\\\n\\cmidrule(lr){2-3}\\cmidrule(lr){4-6}\\cmidrule(lr){7-9}\nPlanning model & Collision & Departure & Acc. & Viol. & Int. & Acc. & Viol. & Int. \\\\", rows,
+      "Calibration with separate bounds for collisions and departures.", sep="3pt")
+
+# errors in the inputs of the check (3.18); check with F_6 as the only rule
+KD = (("none", "No errors"), ("obj", "Objects"), ("map", "Pose on the map"), ("dyn", "Vehicle motion"), ("all", "All three errors")); PD = lambda m, f: J(("p3/" if m == "none" else f"pert/{m}/p3/") + f + ".json"); rows = []
+for l, g in (("Risk (\\%)", lambda m, p: pc(PD(m, f"types_{p}")["by_type"]["check"]["risk"], 2)), ("Intervention rate (\\%)", lambda m, p: pc(PD(m, f"types_{p}")["by_type"]["check"]["interv"])),
+             ("Test accepts the check at $\\alpha=2\\,\\%$ (\\% of repetitions)", lambda m, p: pc(PD(m, f"single_{p}")["clean"]["0.02"]["F7_rtsafe"]["deff"]["accepted"])), ("Test accepts the check at $\\alpha=3\\,\\%$ (\\% of repetitions)", lambda m, p: pc(PD(m, f"single_{p}")["clean"]["0.03"]["F7_rtsafe"]["deff"]["accepted"]))):
+    if rows: rows.append("\\midrule")
+    rows.append(f"\\multicolumn{{6}}{{l}}{{{l}}} \\\\")
+    if l.startswith("Risk"): rows.append("No supervisor & " + " & ".join(pc(TY[p]["by_type"]["none"]["risk"], 2) for p in P) + " \\\\")
+    rows += [f"{n} & " + " & ".join(g(m, p) for p in P) + " \\\\" for m, n in KD]
+table("errors", "lccccc", "Errors in the check & DiffusionDrive & GTRS-DP & GTRS-Dense & Hydra-MDP & GTRS-Aug \\\\", rows, "Results of the run-time check with errors in its inputs.")
+
 # check with detected objects only, 3%
 DF = J("detected/p3/frontier.json"); DC = {p: J(f"detected/p3/cluster_{p}.json") for p in P}
 rows = []
