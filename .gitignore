@@ -1,0 +1,8 @@
+results/
+logs/
+__pycache__/
+*.zip
+paper_output/tables/
+paper_output/figures/*.pdf
+paper_output/figures/*.drawio
+paper_output/interim/
